@@ -14,6 +14,7 @@ namespace ids
     static const juce::String band      { "band" };
     static const juce::String crossover { "crossover" };
     static const juce::String output    { "output" };
+    static const juce::String smooth    { "smooth" };
 }
 
 //==============================================================================
@@ -34,6 +35,7 @@ GainDuckAudioProcessor::GainDuckAudioProcessor()
     pBand      = apvts.getRawParameterValue (ids::band);
     pCrossover = apvts.getRawParameterValue (ids::crossover);
     pOutput    = apvts.getRawParameterValue (ids::output);
+    pSmooth    = apvts.getRawParameterValue (ids::smooth);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout GainDuckAudioProcessor::createParameterLayout()
@@ -68,6 +70,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout GainDuckAudioProcessor::crea
                                                           NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
                                                           AudioParameterFloatAttributes().withLabel ("dB")
                                                             .withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " dB"; })));
+    p.push_back (std::make_unique<AudioParameterFloat>  (ParameterID { ids::smooth, 1 }, "Smooth",
+                                                          NormalisableRange<float> (0.5f, 30.0f, 0.1f, 0.5f), 6.0f,
+                                                          AudioParameterFloatAttributes().withLabel ("ms")
+                                                            .withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " ms"; })));
     return { p.begin(), p.end() };
 }
 
@@ -93,9 +99,8 @@ void GainDuckAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
 {
     currentSampleRate = sampleRate;
 
-    const auto coef = [sampleRate] (double ms) { return (float) (1.0 - std::exp (-1.0 / (ms * 0.001 * sampleRate))); };
-    attackCoef     = coef (0.6);    // bajada rápida, sin clicks
-    releaseCoef    = coef (1.5);
+    lastSmoothMs = -1.0f;
+    updateSmoothing (pSmooth->load());
     envReleaseCoef = (float) std::exp (-1.0 / (0.030 * sampleRate));
 
     gainBufferSize = juce::jmax (1, samplesPerBlock);
@@ -113,11 +118,21 @@ void GainDuckAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     outputGain.reset (sampleRate, 0.02);
     outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (pOutput->load()));
 
-    smoothedGain = 1.0f;
+    smoothStage1 = smoothedGain = 1.0f;
     elapsedBeats = 1.0e9;
     scEnvelope = 0.0f;
     scArmed = true;
     samplesSinceTrigger = 0;
+}
+
+void GainDuckAudioProcessor::updateSmoothing (float ms)
+{
+    if (ms == lastSmoothMs) return;
+    lastSmoothMs = ms;
+    // Dos etapas en cascada: ~el tiempo indicado para completar la bajada.
+    const auto coef = [this] (double t) { return (float) (1.0 - std::exp (-1.0 / (juce::jmax (0.05, t) * 0.001 * currentSampleRate))); };
+    attackCoef  = coef (ms / 4.0);
+    releaseCoef = coef (juce::jmax (1.0, ms / 3.0));
 }
 
 float GainDuckAudioProcessor::computeTargetGain (float phase, int curve, float depth, float length) const
@@ -183,6 +198,8 @@ void GainDuckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     }
     uiSidechainConnected.store (scConnected);
 
+    updateSmoothing (pSmooth->load());
+
     // --- Curva de ganancia por muestra ---
     float* gains = gainBuffer.get();
     float lastPhase = -1.0f;
@@ -247,7 +264,8 @@ void GainDuckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
             target = computeTargetGain (phase, curve, depth, length);
 
         const float c = target < smoothedGain ? attackCoef : releaseCoef;
-        smoothedGain += (target - smoothedGain) * c;
+        smoothStage1 += (target - smoothStage1) * c;
+        smoothedGain += (smoothStage1 - smoothedGain) * c;
         gains[i] = smoothedGain;
         lastPhase = phase;
     }

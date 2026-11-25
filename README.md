@@ -11,6 +11,7 @@ Plugin VST3 de sidechain / ducking de volumen. Baja el volumen de la pista sigui
 | **Rate** | Duración de un ciclo: 1/1, 1/2, 1/4, 1/8, 1/16, tresillos (T) y con puntillo (D) |
 | **Band** | `Full Range`, `Lows Only` (solo baja los graves, ideal para bajos) o `Highs Only` |
 | **Depth** | Cuánto baja el volumen (0–100 %) |
+| **Smooth** | Suaviza la bajada de volumen para evitar clicks (más ms = más suave) |
 | **Length** | Comprime la curva dentro del ciclo (más corto = el volumen vuelve antes) |
 | **Offset** | Adelanta o atrasa la curva (solo en Tempo Sync) |
 | **Threshold** | Sensibilidad del disparo por audio (solo en Audio Sidechain) |

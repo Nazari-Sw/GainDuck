@@ -61,6 +61,7 @@ private:
     std::atomic<float>* pBand       = nullptr;
     std::atomic<float>* pCrossover  = nullptr;
     std::atomic<float>* pOutput     = nullptr;
+    std::atomic<float>* pSmooth     = nullptr;
 
     double currentSampleRate = 44100.0;
 
@@ -71,8 +72,11 @@ private:
     int    samplesSinceTrigger = 0;
 
     // Suavizado de ganancia (anti-clicks)
-    float smoothedGain = 1.0f;
+    // Suavizado de 2 etapas: la bajada empieza con pendiente cero (sin click)
+    float smoothStage1 = 1.0f, smoothedGain = 1.0f;
     float attackCoef = 1.0f, releaseCoef = 1.0f, envReleaseCoef = 0.0f;
+    float lastSmoothMs = -1.0f;
+    void updateSmoothing (float ms);
 
     juce::HeapBlock<float> gainBuffer;
     int gainBufferSize = 0;

@@ -109,7 +109,7 @@ private:
     gd::CurveSelector selector;
 
     gd::Selector triggerSel, rateSel, bandSel;
-    gd::Knob depthKnob, lengthKnob, offsetKnob, thresholdKnob, crossoverKnob, outputKnob;
+    gd::Knob depthKnob, lengthKnob, smoothKnob, offsetKnob, thresholdKnob, crossoverKnob, outputKnob;
 
     juce::String statusText;
 

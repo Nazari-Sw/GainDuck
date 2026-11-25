@@ -353,6 +353,7 @@ GainDuckAudioProcessorEditor::GainDuckAudioProcessorEditor (GainDuckAudioProcess
       bandSel    (p.apvts, "band", "Band"),
       depthKnob     (p.apvts, "depth", "Depth"),
       lengthKnob    (p.apvts, "length", "Length"),
+      smoothKnob    (p.apvts, "smooth", "Smooth"),
       offsetKnob    (p.apvts, "offset", "Offset"),
       thresholdKnob (p.apvts, "threshold", "Threshold"),
       crossoverKnob (p.apvts, "crossover", "Crossover"),
@@ -362,7 +363,7 @@ GainDuckAudioProcessorEditor::GainDuckAudioProcessorEditor (GainDuckAudioProcess
     logo = ImageCache::getFromMemory (BinaryData::logo_png, BinaryData::logo_pngSize);
 
     for (auto* c : std::initializer_list<Component*> { &display, &selector, &triggerSel, &rateSel, &bandSel,
-                                                       &depthKnob, &lengthKnob, &offsetKnob, &thresholdKnob,
+                                                       &depthKnob, &lengthKnob, &smoothKnob, &offsetKnob, &thresholdKnob,
                                                        &crossoverKnob, &outputKnob })
         addAndMakeVisible (c);
 
@@ -436,9 +437,9 @@ void GainDuckAudioProcessorEditor::resized()
     rateSel.setBounds    (20 + selW + 16, 332, selW, 52);
     bandSel.setBounds    (20 + 2 * (selW + 16), 332, selW, 52);
 
-    const int knobW = 780 / 6;
-    int x = 20;
-    for (auto* k : { &depthKnob, &lengthKnob, &offsetKnob, &thresholdKnob, &crossoverKnob, &outputKnob })
+    const int knobW = 780 / 7;
+    int x = 20 + (780 - knobW * 7) / 2;
+    for (auto* k : { &depthKnob, &lengthKnob, &smoothKnob, &offsetKnob, &thresholdKnob, &crossoverKnob, &outputKnob })
     {
         k->setBounds (x, 398, knobW, 112);
         x += knobW;
