@@ -71,7 +71,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout GainDuckAudioProcessor::crea
                                                           AudioParameterFloatAttributes().withLabel ("dB")
                                                             .withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " dB"; })));
     p.push_back (std::make_unique<AudioParameterFloat>  (ParameterID { ids::smooth, 1 }, "Smooth",
-                                                          NormalisableRange<float> (0.5f, 30.0f, 0.1f, 0.5f), 6.0f,
+                                                          NormalisableRange<float> (0.5f, 50.0f, 0.1f, 0.5f), 10.0f,
                                                           AudioParameterFloatAttributes().withLabel ("ms")
                                                             .withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " ms"; })));
     return { p.begin(), p.end() };
@@ -131,8 +131,9 @@ void GainDuckAudioProcessor::updateSmoothing (float ms)
     lastSmoothMs = ms;
     // Dos etapas en cascada: ~el tiempo indicado para completar la bajada.
     const auto coef = [this] (double t) { return (float) (1.0 - std::exp (-1.0 / (juce::jmax (0.05, t) * 0.001 * currentSampleRate))); };
-    attackCoef  = coef (ms / 4.0);
-    releaseCoef = coef (juce::jmax (1.0, ms / 3.0));
+    // Simétrico: suaviza también las bajadas internas de curvas como Double o Gate
+    attackCoef  = coef (ms / 6.0);
+    releaseCoef = coef (ms / 6.0);
 }
 
 float GainDuckAudioProcessor::computeTargetGain (float phase, int curve, float depth, float length) const
@@ -200,6 +201,9 @@ void GainDuckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 
     updateSmoothing (pSmooth->load());
 
+    const double preDuckBeats = pSmooth->load() * 0.001 * bpm / 60.0;
+    const float startGain = computeTargetGain (0.0f, curve, depth, length);
+
     // --- Curva de ganancia por muestra ---
     float* gains = gainBuffer.get();
     float lastPhase = -1.0f;
@@ -212,6 +216,7 @@ void GainDuckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     {
         float target = 1.0f;
         float phase = -1.0f;
+        float preDuckWeight = 0.0f;
 
         if (trigger == triggerSync)
         {
@@ -221,6 +226,15 @@ void GainDuckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
                 double ph = std::fmod (pos / cycle, 1.0);
                 if (ph < 0.0) ph += 1.0;
                 phase = (float) ph;
+
+                // Pre-ducking: como el tempo es conocido, la bajada empieza ANTES
+                // del tiempo con un fundido en S y llega al fondo justo en el golpe.
+                const double remainingBeats = (1.0 - ph) * cycle;
+                if (remainingBeats < preDuckBeats)
+                {
+                    const float x = (float) (1.0 - remainingBeats / preDuckBeats);
+                    preDuckWeight = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * x);
+                }
             }
         }
         else
@@ -262,6 +276,9 @@ void GainDuckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 
         if (phase >= 0.0f)
             target = computeTargetGain (phase, curve, depth, length);
+
+        if (preDuckWeight > 0.0f)
+            target = juce::jmin (target, 1.0f - (1.0f - startGain) * preDuckWeight);
 
         const float c = target < smoothedGain ? attackCoef : releaseCoef;
         smoothStage1 += (target - smoothStage1) * c;

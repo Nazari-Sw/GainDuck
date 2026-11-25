@@ -36,7 +36,7 @@ inline float curveGain (int curve, float t)
         case 5:  return t < 0.48f ? 0.0f : smooth (0.48f, 0.52f, t);                 // Gate
         case 6:                                                                      // Double
             if (t < 0.5f) return smooth (0.0f, 0.4f, t);
-            return 1.0f - 0.6f * smooth (0.5f, 0.515f, t) * (1.0f - smooth (0.52f, 0.85f, t));
+            return 1.0f - 0.6f * smooth (0.5f, 0.53f, t) * (1.0f - smooth (0.53f, 0.85f, t));
         default: return t;                                                           // Linear
     }
 }
