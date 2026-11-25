@@ -103,7 +103,7 @@ private:
 
     GainDuckAudioProcessor& proc;
     gd::LookAndFeel lnf;
-    juce::Image logo;
+    juce::Image logo, titleImage, companyImage;
 
     gd::CurveDisplay  display;
     gd::CurveSelector selector;

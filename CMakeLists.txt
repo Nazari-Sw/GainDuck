@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(GainDuck VERSION 1.1.0 LANGUAGES C CXX)
+project(GainDuck VERSION 1.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -56,7 +56,10 @@ juce_add_plugin(GainDuck
     VST3_AUTO_MANIFEST         ${GAINDUCK_VST3_MANIFEST}
     COPY_PLUGIN_AFTER_BUILD    FALSE)
 
-juce_add_binary_data(GainDuckData SOURCES Resources/logo.png)
+juce_add_binary_data(GainDuckData SOURCES
+    Resources/logo.png
+    Resources/title_gainduck.png
+    Resources/title_nazari.png)
 
 target_sources(GainDuck PRIVATE
     Source/PluginProcessor.cpp

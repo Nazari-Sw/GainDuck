@@ -361,6 +361,8 @@ GainDuckAudioProcessorEditor::GainDuckAudioProcessorEditor (GainDuckAudioProcess
 {
     setLookAndFeel (&lnf);
     logo = ImageCache::getFromMemory (BinaryData::logo_png, BinaryData::logo_pngSize);
+    titleImage   = ImageCache::getFromMemory (BinaryData::title_gainduck_png, BinaryData::title_gainduck_pngSize);
+    companyImage = ImageCache::getFromMemory (BinaryData::title_nazari_png, BinaryData::title_nazari_pngSize);
 
     for (auto* c : std::initializer_list<Component*> { &display, &selector, &triggerSel, &rateSel, &bandSel,
                                                        &depthKnob, &lengthKnob, &smoothKnob, &offsetKnob, &thresholdKnob,
@@ -389,28 +391,35 @@ void GainDuckAudioProcessorEditor::paint (Graphics& g)
     g.setGradientFill (brandGradient (header.withHeight (2.0f).withY (header.getBottom() - 2.0f)));
     g.fillRect (header.withHeight (2.0f).withY (header.getBottom() - 2.0f));
 
-    if (logo.isValid())
-        g.drawImage (logo, Rectangle<float> (20.0f, 10.0f, 52.0f, 52.0f), RectanglePlacement::centred);
+    // Dibuja una imagen de texto pre-renderizada (Dekatron Italic) a una altura dada
+    const auto drawTitle = [&g] (const Image& img, float x, float y, float h, bool alignRight)
+    {
+        if (! img.isValid()) return;
+        const float w = h * (float) img.getWidth() / (float) img.getHeight();
+        g.drawImage (img, Rectangle<float> (alignRight ? x - w : x, y, w, h), RectanglePlacement::stretchToFit);
+    };
 
-    g.setColour (colours::text);
-    g.setFont (makeFont (30.0f, true));
-    g.drawText ("GainDuck", Rectangle<int> (84, 10, 300, 34), Justification::centredLeft);
+    // Izquierda: nombre del plugin
+    drawTitle (titleImage, 22.0f, 13.0f, 30.0f, false);
     g.setColour (colours::textDim);
     g.setFont (makeFont (11.5f, true));
-    g.drawText ("SIDECHAIN  DUCKER", Rectangle<int> (86, 42, 300, 16), Justification::centredLeft);
+    g.drawText ("SIDECHAIN  DUCKER", Rectangle<int> (23, 48, 300, 16), Justification::centredLeft);
 
-    // Marca de la empresa + formato
-    const auto right = Rectangle<float> ((float) getWidth() - 260.0f, 14.0f, 240.0f, 44.0f);
-    auto pill = Rectangle<float> (right.getRight() - 52.0f, right.getY() + 2.0f, 52.0f, 20.0f);
+    // Derecha: logo + formato + empresa
+    const float logoSize = 52.0f;
+    const float logoX = (float) getWidth() - 20.0f - logoSize;
+    if (logo.isValid())
+        g.drawImage (logo, Rectangle<float> (logoX, 10.0f, logoSize, logoSize), RectanglePlacement::centred);
+
+    const float textRight = logoX - 14.0f;
+    auto pill = Rectangle<float> (textRight - 52.0f, 13.0f, 52.0f, 20.0f);
     g.setGradientFill (brandGradient (pill));
     g.fillRoundedRectangle (pill, 10.0f);
     g.setColour (colours::text);
     g.setFont (makeFont (11.5f, true));
     g.drawText ("VST3", pill, Justification::centred);
 
-    g.setColour (colours::text);
-    g.setFont (makeFont (14.0f, true));
-    g.drawText ("by Nazari Software", right.withTrimmedTop (24.0f), Justification::centredRight);
+    drawTitle (companyImage, textRight, 41.0f, 15.0f, true);
 
     // Pie
     auto footer = getLocalBounds().removeFromBottom (28).reduced (20, 0);
