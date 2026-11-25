@@ -119,6 +119,7 @@ void GainDuckAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (pOutput->load()));
 
     smoothStage1 = smoothedGain = 1.0f;
+    clockValid = false;
     elapsedBeats = 1.0e9;
     scEnvelope = 0.0f;
     scArmed = true;
@@ -201,6 +202,23 @@ void GainDuckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 
     updateSmoothing (pSmooth->load());
 
+    // Reloj interno: avanza de forma continua y se corrige suavemente hacia la
+    // posición del DAW. Solo se resincroniza de golpe ante saltos reales (loop, seek).
+    if (trigger == triggerSync && playing && hasPpq)
+    {
+        const double drift = ppq - clockBeats;
+        const double jumpThreshold = juce::jmax (0.03, 0.02 * bpm / 60.0);   // ~20 ms o 0.03 beats
+        if (! clockValid || std::abs (drift) > jumpThreshold)
+            clockBeats = ppq;
+        else
+            clockBeats += drift * 0.05;
+        clockValid = true;
+    }
+    else
+    {
+        clockValid = false;
+    }
+
     const double preDuckBeats = pSmooth->load() * 0.001 * bpm / 60.0;
     const float startGain = computeTargetGain (0.0f, curve, depth, length);
 
@@ -222,7 +240,7 @@ void GainDuckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         {
             if (playing && hasPpq)
             {
-                const double pos = ppq + i * beatsPerSample - offset * cycle;
+                const double pos = clockBeats + i * beatsPerSample - offset * cycle;
                 double ph = std::fmod (pos / cycle, 1.0);
                 if (ph < 0.0) ph += 1.0;
                 phase = (float) ph;
@@ -330,6 +348,9 @@ void GainDuckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         lowPass.reset();
         highPass.reset();
     }
+
+    if (clockValid)
+        clockBeats += numSamples * beatsPerSample;
 
     uiPhase.store (lastPhase);
     uiGain.store (smoothedGain);

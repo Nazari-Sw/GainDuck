@@ -76,6 +76,10 @@ private:
     float smoothStage1 = 1.0f, smoothedGain = 1.0f;
     float attackCoef = 1.0f, releaseCoef = 1.0f, envReleaseCoef = 0.0f;
     float lastSmoothMs = -1.0f;
+
+    // Reloj interno continuo (evita clicks por irregularidades en la posición del DAW)
+    double clockBeats = 0.0;
+    bool   clockValid = false;
     void updateSmoothing (float ms);
 
     juce::HeapBlock<float> gainBuffer;
